@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
-  <title>ChordSnap Pro v2.1.4 — คลังคอร์ด & คิวเล่นสดออฟไลน์</title>
+  <title>ChordSnap Pro v2.1.5 — คลังคอร์ด & คิวเล่นสดออฟไลน์</title>
   <style>
     :root {
       --bg-base: #090d16;
@@ -2317,6 +2317,30 @@
     .song-card .song-actions button {
       min-width: 0;
     }
+
+    /* Compact header on mobile/iPad portrait so all buttons never clip */
+    @media (max-width: 819px) {
+      .top-header-bar {
+        padding: 8px 10px !important;
+        gap: 6px !important;
+      }
+      .top-header-bar .btn-batch,
+      .top-header-bar .btn-primary {
+        padding: 8px 11px !important;
+        font-size: 13px !important;
+        min-height: 40px !important;
+      }
+      .top-header-bar .btn-web-icon {
+        width: 40px !important;
+        height: 40px !important;
+        min-height: 40px !important;
+      }
+    }
+    #headerFullscreenBtn.is-fs {
+      border-color: var(--emerald);
+      color: var(--emerald) !important;
+      background: rgba(16, 185, 129, 0.16);
+    }
   </style>
 </head>
 <body>
@@ -2383,6 +2407,9 @@
       </div>
 
       <div style="display:flex; align-items:center; gap:8px; margin-left:auto;">
+        <button type="button" class="btn-web-icon" id="headerFullscreenBtn" style="color:var(--amber);" data-action="toggle-app-fullscreen" title="เปิด/ปิดเต็มจอ (ซ่อนแถบ Safari โดยคีย์บอร์ดยังใช้ได้ปกติ)" aria-label="เต็มจอ">
+          <svg class="ui-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+        </button>
         <button type="button" class="btn-web-icon" data-action="open-web-search" title="ค้นหาคอร์ดออนไลน์ในแอป (เมื่อมีเน็ต)" aria-label="ค้นหาคอร์ดออนไลน์">
           <svg class="ui-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
         </button>
@@ -4259,12 +4286,65 @@
     metroTimer = setInterval(pulse, intervalMs);
   }
 
+  // ==================== SAFARI FULLSCREEN MODE (NO STANDALONE KEYBOARD BUG) ====================
+  function isAppFullscreen() {
+    return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  function updateFullscreenBtnState() {
+    const btn = document.getElementById('headerFullscreenBtn');
+    if (!btn) return;
+    const active = isAppFullscreen();
+    btn.classList.toggle('is-fs', active);
+    btn.title = active ? 'ออกจากโหมดเต็มจอ' : 'เปิดเต็มจอ (ซ่อนแถบ Safari)';
+    btn.innerHTML = active
+      ? '<svg class="ui-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/></svg>'
+      : '<svg class="ui-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>';
+  }
+
+  async function enterAppFullscreenSilent() {
+    if (isAppFullscreen()) return;
+    const el = document.documentElement;
+    try {
+      if (el.requestFullscreen) {
+        await el.requestFullscreen();
+      } else if (el.webkitRequestFullscreen) {
+        el.webkitRequestFullscreen();
+      }
+    } catch (_) {}
+  }
+
+  async function toggleAppFullscreen() {
+    try {
+      if (isAppFullscreen()) {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      } else {
+        const el = document.documentElement;
+        if (el.requestFullscreen) {
+          await el.requestFullscreen();
+        } else if (el.webkitRequestFullscreen) {
+          el.webkitRequestFullscreen();
+        } else {
+          showToast('แตะไอคอนด้านซ้ายของช่อง URL → ซ่อนแถบเครื่องมือ');
+        }
+      }
+    } catch (_) {
+      showToast('แตะไอคอนด้านซ้ายของช่อง URL → ซ่อนแถบเครื่องมือ');
+    }
+    setTimeout(updateFullscreenBtnState, 120);
+  }
+
+  document.addEventListener('fullscreenchange', updateFullscreenBtnState);
+  document.addEventListener('webkitfullscreenchange', updateFullscreenBtnState);
+
   function openStageWithQueue(queueIds, startIdx, setlistTitle) {
     stageQueue = queueIds;
     stageIndex = Math.max(0, Math.min(startIdx, queueIds.length - 1));
     stageSetlistName = setlistTitle || (queueIds.length > 1 ? 'คิวเล่นสด' : 'เล่นเดี่ยว');
     closeStageQueueDrawer();
     document.getElementById('stageOverlay').classList.add('open');
+    enterAppFullscreenSilent();
     if (hudHidden) toggleStageHud(false);
     requestStageWakeLock();
     loadStageSong(stageQueue[stageIndex]);
@@ -6511,6 +6591,8 @@
       }
     } else if (action === 'exit-stage') {
       exitStageMode();
+    } else if (action === 'toggle-app-fullscreen') {
+      await toggleAppFullscreen();
     } else if (action === 'toggle-stage-hud') {
       toggleStageHud();
     } else if (action === 'toggle-stage-note') {

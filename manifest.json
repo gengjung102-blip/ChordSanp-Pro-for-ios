@@ -4,7 +4,7 @@
   "description": "คลังคอร์ด & คิวเล่นสดออฟไลน์ 100%",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "browser",
   "orientation": "any",
   "background_color": "#090d16",
   "theme_color": "#090d16",

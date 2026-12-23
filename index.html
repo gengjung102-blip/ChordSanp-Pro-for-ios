@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
-  <title>ChordSnap Pro v2.1.7 — คลังคอร์ด & คิวเล่นสดออฟไลน์</title>
+  <title>ChordSnap Pro v2.1.8 — คลังคอร์ด & คิวเล่นสดออฟไลน์</title>
   <style>
     :root {
       --bg-base: #090d16;
@@ -6144,20 +6144,45 @@
           receivedCount = 0;
           updateP2PRecvProgress(20, `กำลังรับ ${msg.songCount} เพลง...`, false, false);
         } else if (msg.t === 'chunk') {
-          chunks[msg.idx] = msg.data;
-          receivedCount++;
+          let part = msg.data;
+          if (part && typeof part !== 'string') {
+            try { part = new TextDecoder('utf-8').decode(part); } catch (_) { part = String(part); }
+          }
+          if (typeof msg.idx === 'number' && msg.idx >= 0) {
+            if (chunks[msg.idx] === undefined) receivedCount++;
+            chunks[msg.idx] = String(part || '');
+          }
           const pct = 20 + (receivedCount / Math.max(1, totalChunks)) * 70;
           updateP2PRecvProgress(pct, `กำลังดาวน์โหลดข้อมูล (${receivedCount}/${totalChunks})...`, false, false);
         } else if (msg.t === 'done') {
+          if (totalChunks > 0 && receivedCount < totalChunks) {
+            await new Promise((r) => setTimeout(r, 800));
+          }
           try {
+            const missingCount = Math.max(0, totalChunks - receivedCount);
+            if (totalChunks > 0 && missingCount > 0) {
+              updateP2PRecvProgress(100, `ข้อมูลมาไม่ครบ (ขาด ${missingCount}/${totalChunks} ส่วน) ลองส่งทีละน้อยลง`, true, true);
+              destroyP2PConnection();
+              return;
+            }
             updateP2PRecvProgress(95, 'กำลังตรวจสอบเพลงซ้ำและบันทึกเข้าคลัง...', false, false);
             const fullJson = chunks.join('');
-            const payload = JSON.parse(fullJson);
+            let payload;
+            try {
+              payload = JSON.parse(fullJson);
+            } catch (parseErr) {
+              const sample = (parseErr && parseErr.message) ? parseErr.message : 'invalid JSON';
+              updateP2PRecvProgress(100, `แปลงข้อมูลไม่สำเร็จ (${sample}) — ${fullJson.length.toLocaleString()} bytes`, true, true);
+              destroyP2PConnection();
+              return;
+            }
             await importP2PPayloadWithDupCheck(payload);
             updateP2PRecvProgress(100, 'รับข้อมูลเสร็จสมบูรณ์ 100%', true, false);
             destroyP2PConnection();
           } catch (err) {
-            updateP2PRecvProgress(100, 'ข้อมูลที่รับเสียหาย กรุณาลองส่งใหม่อีกครั้ง', true, true);
+            const detail = (err && (err.name || err.message)) ? `${err.name || ''}: ${err.message || ''}`.trim() : 'unknown error';
+            updateP2PRecvProgress(100, `บันทึกไม่สำเร็จ (${detail})`, true, true);
+            destroyP2PConnection();
           }
         }
       });

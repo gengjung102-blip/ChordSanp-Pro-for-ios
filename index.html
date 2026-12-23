@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
-  <title>ChordSnap Pro v2.1.1 — คลังคอร์ด & คิวเล่นสดออฟไลน์</title>
+  <title>ChordSnap Pro v2.1.4 — คลังคอร์ด & คิวเล่นสดออฟไลน์</title>
   <style>
     :root {
       --bg-base: #090d16;
@@ -211,7 +211,8 @@
       background-color: var(--bg-base);
       color: var(--text-main);
       font-family: var(--font-sans);
-      overflow-x: clip;
+      overflow-x: hidden;
+      max-width: 100vw;
       overscroll-behavior: none;
       scrollbar-width: none;
       -ms-overflow-style: none;
@@ -678,13 +679,13 @@
 
     @media (min-width: 600px) {
       .song-grid {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
 
     @media (min-width: 1040px) {
       .song-grid {
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
       }
     }
 
@@ -980,7 +981,7 @@
 
     .preview-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 10px;
     }
 
@@ -2287,6 +2288,34 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
+    }
+
+    /* ==================== iPAD WIDTH CONTAINMENT FIX (v2.1.2) ==================== */
+    .app-shell,
+    .content-wrapper,
+    .main-area,
+    .view-section,
+    .top-header-bar,
+    .filter-panel,
+    .song-grid,
+    .song-card {
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    .top-header-bar {
+      width: 100%;
+      flex-wrap: wrap;
+      overflow: hidden;
+    }
+
+    .song-card .song-actions {
+      min-width: 0;
+      flex-wrap: nowrap;
+    }
+
+    .song-card .song-actions button {
+      min-width: 0;
     }
   </style>
 </head>
@@ -3691,10 +3720,16 @@
           resolve('');
           return;
         }
+        // Keep original file 100% lossless (no re-compression) when <= 3.5 MB for razor-sharp chord text
+        const isStandardWebImg = /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(rawDataUrl);
+        if (isStandardWebImg && file && file.size <= 3.5 * 1024 * 1024) {
+          resolve(rawDataUrl);
+          return;
+        }
         const img = new Image();
         img.onload = () => {
           try {
-            const maxDim = 1440;
+            const maxDim = 2560;
             let w = img.width || 1000;
             let h = img.height || 1000;
             if (w > maxDim || h > maxDim) {
@@ -3710,10 +3745,15 @@
               resolve(rawDataUrl);
               return;
             }
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
             ctx.drawImage(img, 0, 0, w, h);
-            const compressed = canvas.toDataURL('image/jpeg', 0.86);
-            if (compressed && compressed.startsWith('data:image/') && compressed.length > 64) {
-              resolve(compressed);
+            const isPng = file && /image\/png/i.test(file.type || '');
+            const output = isPng
+              ? canvas.toDataURL('image/png')
+              : canvas.toDataURL('image/jpeg', 0.95);
+            if (output && output.startsWith('data:image/') && output.length > 64) {
+              resolve(output);
             } else {
               resolve(rawDataUrl);
             }
@@ -5623,7 +5663,7 @@
   const QRCODE_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
   const JSQR_CDN = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
   const P2P_PREFIX = 'chordsnap-pro-v2-';
-  const P2P_CHUNK_SIZE = 32768;
+  const P2P_CHUNK_SIZE = 16000;
 
   const p2pLoadedScripts = {};
   let p2pMode = 'songs'; // 'songs' | 'setlists'
@@ -5870,7 +5910,7 @@
     }
 
     const peerId = `${P2P_PREFIX}${code}`;
-    p2pPeer = new Peer(peerId, { debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] } });
+    p2pPeer = new Peer(peerId, { debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' },{ urls: 'stun:stun1.l.google.com:19302' },{ urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },{ urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },{ urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }] } });
 
     p2pPeer.on('open', () => {
       document.getElementById('p2pSendStatusText').textContent =
@@ -5890,7 +5930,7 @@
             const pct = Math.round(((i + 1) / totalChunks) * 100);
             document.getElementById('p2pSendProgressFill').style.width = `${pct}%`;
             document.getElementById('p2pSendStatusText').textContent = `กำลังส่งข้อมูล... ${pct}%`;
-            if (i % 4 === 0) await new Promise((r) => setTimeout(r, 12));
+            if (i % 2 === 0) await new Promise((r) => setTimeout(r, 15));
           }
           conn.send({ t: 'done' });
           document.getElementById('p2pSendStatusText').textContent =
@@ -6012,14 +6052,14 @@
       return;
     }
 
-    p2pPeer = new Peer(undefined, { debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] } });
+    p2pPeer = new Peer(undefined, { debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' },{ urls: 'stun:stun1.l.google.com:19302' },{ urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },{ urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },{ urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }] } });
     let chunks = [];
     let totalChunks = 0;
     let receivedCount = 0;
 
     p2pPeer.on('open', () => {
       updateP2PRecvProgress(15, `กำลังเชื่อมต่อไปยังรหัส ${digits}...`, false, false);
-      p2pConn = p2pPeer.connect(`${P2P_PREFIX}${digits}`, { reliable: true });
+      p2pConn = p2pPeer.connect(`${P2P_PREFIX}${digits}`, { reliable: true, serialization: 'json' });
 
       p2pConn.on('data', async (msg) => {
         if (!msg || typeof msg !== 'object') return;
@@ -6047,8 +6087,9 @@
         }
       });
 
-      p2pConn.on('error', () => {
-        updateP2PRecvProgress(100, 'การเชื่อมต่อหลุด กรุณาลองใหม่อีกครั้ง', true, true);
+      p2pConn.on('error', (err) => {
+        const reason = (err && (err.type || err.message)) ? ` (${err.type || err.message})` : '';
+        updateP2PRecvProgress(100, `การเชื่อมต่อหลุด${reason} — ลองต่อ Wi-Fi วงเดียวกันแล้วส่งใหม่`, true, true);
       });
     });
 

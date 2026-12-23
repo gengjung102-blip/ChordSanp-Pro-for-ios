@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chordsnap-pro-v2.1.1';
+const CACHE_NAME = 'chordsnap-pro-v2.1.4';
 const CORE_ASSETS = [
   './',
   './index.html',

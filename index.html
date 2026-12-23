@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#090d16" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
-  <title>ChordSnap Pro v2.0.12 — คลังคอร์ด & คิวเล่นสดออฟไลน์</title>
+  <title>ChordSnap Pro v2.0.13 — คลังคอร์ด & คิวเล่นสดออฟไลน์</title>
   <style>
     :root {
       --bg-base: #090d16;
@@ -209,11 +209,12 @@
       margin: 0;
       padding: 0;
       width: 100%;
-      height: 100%;
+      min-height: 100%;
+      min-height: 100dvh;
       background-color: var(--bg-base);
       color: var(--text-main);
       font-family: var(--font-sans);
-      overflow-x: hidden;
+      overflow-x: clip;
       overscroll-behavior: none;
       scrollbar-width: none;
       -ms-overflow-style: none;
@@ -231,6 +232,21 @@
     button, input, select, textarea {
       font-family: inherit;
       color: inherit;
+    }
+
+    input, textarea, select {
+      -webkit-user-select: text !important;
+      user-select: text !important;
+      touch-action: manipulation;
+    }
+
+    @media (max-width: 1024px) {
+      input[type="text"],
+      input[type="number"],
+      input[type="search"],
+      textarea {
+        font-size: 16px !important;
+      }
     }
 
     button {
